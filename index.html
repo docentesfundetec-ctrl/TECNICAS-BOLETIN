@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Boletines</title>
+
+    <style>
+        /* =====================================================
+           ESTILOS GENERALES
+        ====================================================== */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body { font-family: Arial, Helvetica, sans-serif; background: #e5e7eb; min-height: 100vh; }
+
+        header {
+            background: #1e40af; color: white; padding: 16px 24px;
+            display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+        header h1 { font-size: 1.4rem; font-weight: 700; }
+        header p  { font-size: 0.8rem; opacity: 0.8; }
+        
+        .header-buttons { display: flex; gap: 10px; }
+        
+        .btn {
+            background: #3b82f6; color: white; border: none; padding: 8px 16px;
+            border-radius: 6px; cursor: pointer; font-weight: bold; transition: background 0.2s;
+            display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 0.9rem;
+        }
+        .btn:hover { background: #2563eb; }
+        .btn-success { background: #16a34a; }
+        .btn-success:hover { background: #15803d; }
+        .btn-warning { background: #f59e0b; color: #fff; }
+        .btn-warning:hover { background: #d97706; }
+        .btn-danger { background: #ef4444; }
+        .btn-danger:hover { background: #dc2626; }
+        .btn-outline { background: transparent; border: 1px solid #ef4444; color: #ef4444; }
+        .btn-outline:hover { background: #fee2e2; }
+        .btn-icon { padding: 6px 10px; }
+
+        main { display: flex; flex-wrap: wrap; gap: 24px; padding: 24px; max-width: 1500px; margin: 0 auto; }
+
+        /* Panel izquierdo */
+        aside {
+            background: white; border-radius: 10px; padding: 24px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.1); width: 100%; flex: 0 0 380px; height: fit-content;
+        }
+        aside h2 {
+            font-size: 1.1rem; font-weight: 700; color: #1f2937;
+            border-bottom: 2px solid #e5e7eb; padding-bottom: 10px; margin-bottom: 16px;
+        }
+
+        .field-group { margin-bottom: 14px; }
+        .field-group label { display: block; font-size: 0.8rem; font-weight: 600; color: #374151; margin-bottom: 4px; }
+        .field-group input, .field-group select {
+            width: 100%; border: 1px solid #d1d5db; border-radius: 6px; padding: 8px 10px;
+            font-size: 0.9rem; outline: none; transition: border-color 0.2s;
+        }
+        .field-group input:focus, .field-group select:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px #bfdbfe; }
+
+        .input-with-btn { display: flex; gap: 6px; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+        #notas-container { margin-top: 20px; border-top: 2px solid #e5e7eb; padding-top: 16px; display: none; }
+        #notas-container h3 { font-size: 1rem; font-weight: 700; color: #1f2937; margin-bottom: 8px; }
+        
+        .autocompletar-box { background: #f3f4f6; padding: 10px; border-radius: 6px; margin-bottom: 12px; border: 1px solid #d1d5db; display: flex; gap: 8px; width: 100%; }
+        .autocompletar-box select { flex: 1; padding: 6px; font-size: 0.8rem; border: 1px solid #d1d5db; border-radius: 4px; }
+
+        #lista-asignaturas { max-height: 30vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 4px; }
+        .asig-item { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; padding: 10px; }
+        .asig-item label { font-size: 0.8rem; font-weight: bold; color: #1f2937; display: block; margin-bottom: 6px; }
+        .notas-labels { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; font-size: 0.65rem; color: #6b7280; text-align: center; }
+        .notas-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+        .notas-grid input[type=number] { width: 100%; border: 1px solid #d1d5db; border-radius: 4px; padding: 4px; text-align: center; font-size: 0.85rem; -moz-appearance: textfield; }
+
+        .actions-group { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; padding-top: 16px; border-top: 2px solid #e5e7eb;}
+
+        /* =====================================================
+           PANEL MIS ESTUDIANTES
+        ====================================================== */
+        .estudiantes-section { margin-top: 24px; border-top: 2px solid #e5e7eb; padding-top: 16px; }
+        .estudiantes-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .estudiantes-header h3 { font-size: 1rem; font-weight: 700; color: #4b5563; text-transform: uppercase; }
+        #buscar-estudiante { width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; margin-bottom: 12px; font-size: 0.85rem; }
+        
+        .estudiantes-list-box { max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+        .estudiante-card {
+            background: #fff; border: 1px solid #d1d5db; border-radius: 6px; padding: 10px 12px;
+            display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: all 0.2s;
+        }
+        .estudiante-card:hover { border-color: #8b5cf6; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .estudiante-card.active { border-color: #6d28d9; background: #f5f3ff; border-left: 4px solid #6d28d9; }
+        .estudiante-info { flex: 1; overflow: hidden; }
+        .estudiante-info strong { font-size: 0.85rem; color: #1f2937; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .estudiante-info span { font-size: 0.7rem; color: #6b7280; }
+        .btn-delete-est { background: none; border: none; color: #9ca3af; cursor: pointer; padding: 4px; font-size: 1.1rem; }
+        .btn-delete-est:hover { color: #ef4444; }
+
+        /* Panel derecho (Vista Previa) */
+        .preview-panel {
+            flex: 1; min-width: 300px; background: #d1d5db; border-radius: 10px; padding: 20px;
+            display: flex; justify-content: center; align-items: flex-start; overflow-x: auto; box-shadow: inset 0 2px 8px rgba(0,0,0,0.15);
+        }
+
+        /* =====================================================
+           BOLETÍN PREVIEW (MÁS GRANDE Y ESTÉTICO)
+        ====================================================== */
+        #boletin-preview {
+            background: white; 
+            width: 794px; /* Ancho estricto A4 Vertical */
+            min-width: 794px; padding: 40px 50px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.2); color: #000; font-family: Arial, Helvetica, sans-serif;
+            display: flex; flex-direction: column; gap: 30px;
+        }
+
+        .boletin-table { width: 100%; border-collapse: collapse; border: 2px solid #000; }
+        .boletin-table td, .boletin-table th { border: 1px solid #000; padding: 8px 6px; font-size: 0.85rem; }
+        .thick { border: 2px solid #000 !important; }
+        .logo-cell { text-align: center; padding: 15px; }
+        .logo-cell img { height: 95px; width: auto; object-fit: contain; display: block; margin: 0 auto; }
+        .logo-placeholder { height: 95px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem; color: #374151; border: 1px dashed #9ca3af; }
+        .titulo-carrera { text-align: center; font-size: 1.2rem; font-weight: 800; text-transform: uppercase; padding: 14px; }
+        .header-row td { font-weight: 700; text-transform: uppercase; text-align: center; font-size: 0.9rem; padding-top: 10px; padding-bottom: 10px; }
+        .col-header td { font-weight: 700; text-align: center; background: #f3f4f6; padding: 10px 4px; font-size: 0.8rem; }
+        .asig-td  { text-align: left; font-weight: normal; padding-left: 12px !important; font-size: 0.85rem; }
+        .nota-td  { text-align: center; font-weight: normal; }
+        .bg-light { background: #f9fafb; font-weight: bold; }
+
+        /* Estilos Escala Promedios */
+        .escala-table td { padding: 10px; font-size: 0.85rem; }
+        .escala-bold { font-weight: bold; text-align: center; }
+
+        /* MODALES */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: none; justify-content: center; align-items: center; z-index: 1000; padding: 20px;
+        }
+        .modal-content { background: white; border-radius: 10px; width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; padding: 24px; position: relative; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e5e7eb; padding-bottom: 12px; margin-bottom: 16px; }
+        .modal-header h2 { font-size: 1.2rem; color: #1f2937; }
+        .btn-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #6b7280; }
+        .gestion-controls { display: flex; gap: 10px; margin-bottom: 20px; }
+        .gestion-controls select, .gestion-controls input { flex: 1; padding: 8px; border-radius: 6px; border: 1px solid #d1d5db; }
+        .editor-section { background: #f9fafb; padding: 16px; border-radius: 6px; border: 1px solid #e5e7eb; }
+        .lista-edit-asig { list-style: none; margin: 12px 0; max-height: 250px; overflow-y: auto; }
+        .lista-edit-asig li { display: flex; justify-content: space-between; background: white; padding: 8px 12px; margin-bottom: 6px; border: 1px solid #d1d5db; border-radius: 4px; align-items: center; }
+
+        #toast {
+            position: fixed; top: 24px; left: 50%; transform: translateX(-50%); padding: 12px 24px; border-radius: 8px; color: white; font-weight: 700; z-index: 9999; opacity: 0; transition: opacity 0.4s; pointer-events: none;
+        }
+        #toast.show { opacity: 1; }
+        #toast.ok  { background: #16a34a; }
+        #toast.err { background: #dc2626; }
+
+        /* =====================================================
+           ESTILOS DE IMPRESIÓN (VERTICAL / MÁS GRANDE)
+        ====================================================== */
+        @media print {
+            @page { size: A4 portrait; margin: 12mm 15mm; }
+            body > *:not(#print-wrapper) { display: none !important; }
+            #print-wrapper { display: block !important; width: 100%; }
+            
+            #boletin-preview, .boletin-print-page { 
+                width: 100% !important; min-width: auto !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; 
+                display: flex; flex-direction: column; gap: 35px; /* Separación amplia para cubrir la hoja */
+            }
+            .boletin-table { width: 100% !important; border-collapse: collapse !important; border: 2pt solid #000 !important; }
+            .boletin-table td, .boletin-table th { border: 1pt solid #000 !important; padding: 8pt 6pt !important; font-size: 11pt !important; }
+            
+            .titulo-carrera { font-size: 14pt !important; padding: 14pt !important; }
+            .header-row td { font-size: 11pt !important; padding-top: 8pt !important; padding-bottom: 8pt !important; }
+            .col-header td { font-size: 10pt !important; padding: 8pt 4pt !important; }
+            .asig-td { font-size: 11pt !important; padding-left: 10pt !important; }
+            
+            .escala-table td { font-size: 10.5pt !important; padding: 10pt !important; }
+            .thick { border-width: 2pt !important; }
+            .logo-cell img { height: 85pt !important; }
+            
+            .bg-light, .col-header td { background: #f3f4f6 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        }
+        #print-wrapper { display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="toast"></div>
+
+    <div id="modal-gestion" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header"><h2>Gestión de Plantillas y Carreras</h2><button class="btn-close" onclick="cerrarModal('modal-gestion')">&times;</button></div>
+            <div class="gestion-controls">
+                <select id="sel-gestion-carrera" onchange="cargarEditorCarrera()"><option value="">-- Seleccionar o crear nueva --</option></select>
+                <button class="btn btn-success" onclick="crearNuevaCarrera()">+ Nueva</button>
+                <button class="btn btn-danger" onclick="eliminarCarreraActual()">Eliminar</button>
+            </div>
+            <div id="editor-carrera" class="editor-section" style="display:none;">
+                <div class="field-group"><label>Título del Programa</label><input type="text" id="edit-titulo-carrera"></div>
+                <label style="font-size:0.85rem; font-weight:bold; color:#374151;">Asignaturas:</label>
+                <ul id="lista-edit-asignaturas" class="lista-edit-asig"></ul>
+                <div class="gestion-controls" style="margin-top: 10px;">
+                    <input type="text" id="input-nueva-asig" placeholder="Nombre nueva asignatura">
+                    <button class="btn btn-success" onclick="agregarAsignaturaLista()">Añadir</button>
+                </div>
+                <button class="btn" style="width:100%; padding:12px; font-size:1rem;" onclick="guardarCarrera()">Guardar Plantilla</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-sedes" class="modal-overlay">
+        <div class="modal-content" style="max-width: 400px;">
+            <div class="modal-header"><h2>Gestión de Sedes</h2><button class="btn-close" onclick="cerrarModal('modal-sedes')">&times;</button></div>
+            <ul id="lista-edit-sedes" class="lista-edit-asig"></ul>
+            <div class="gestion-controls" style="margin-top: 10px;">
+                <input type="text" id="input-nueva-sede" placeholder="Ej. Centro">
+                <button class="btn btn-success" onclick="agregarSede()">Añadir</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-importar" class="modal-overlay">
+        <div class="modal-content" style="max-width: 500px;">
+            <div class="modal-header"><h2>Importar Estudiantes (Excel)</h2><button class="btn-close" onclick="cerrarModal('modal-importar')">&times;</button></div>
+            <p style="font-size: 0.85rem; color: #4b5563; margin-bottom: 12px;">Copia la columna con los nombres de los estudiantes en Excel y pégala abajo.</p>
+            <textarea id="texto-importacion" rows="10" style="width: 100%; border: 1px solid #d1d5db; border-radius: 6px; padding: 10px; font-size: 0.9rem;" placeholder="Pega los nombres aquí..."></textarea>
+            <button class="btn btn-success" style="width: 100%; margin-top: 16px; padding: 12px;" onclick="guardarEstudiantesImportados()">💾 Guardar Nombres</button>
+        </div>
+    </div>
+
+    <div id="print-wrapper"><div id="boletin-print"></div></div>
+
+    <header>
+        <div>
+            <h1>Generador Automático de Boletines</h1>
+            <p>Sistema de Calificaciones Modificado</p>
+        </div>
+        <div class="header-buttons">
+            <button class="btn btn-success" onclick="abrirModal('modal-importar')">📋 Importar Estudiantes</button>
+            <button class="btn" onclick="abrirModal('modal-gestion')">⚙️ Gestión de Programas</button>
+        </div>
+    </header>
+
+    <main>
+        <aside>
+            <h2>Datos del Boletín</h2>
+
+            <div class="field-group">
+                <label>Programa / Carrera</label>
+                <select id="carrera-select" onchange="cambiarCarrera()">
+                    <option value="" disabled selected>Seleccione una carrera...</option>
+                </select>
+            </div>
+
+            <div class="grid-2">
+                <div class="field-group">
+                    <label>Sede</label>
+                    <div class="input-with-btn">
+                        <input type="text" id="sede-input" list="sedes-lista" oninput="actualizarBoletin()">
+                        <datalist id="sedes-lista"></datalist>
+                        <button class="btn btn-icon" onclick="abrirModal('modal-sedes')" title="Editar Sedes">⚙️</button>
+                    </div>
+                </div>
+                <div class="field-group">
+                    <label>Periodo Académico</label>
+                    <input type="text" id="periodo-input" value="2026-1" oninput="actualizarBoletin()">
+                </div>
+            </div>
+
+            <div class="field-group">
+                <label>Nombre del Estudiante Activo</label>
+                <input type="text" id="estudiante-input" placeholder="Ej. ALINA MILANES SOTO" style="text-transform:uppercase; font-weight: bold; color: #1e40af;" oninput="actualizarBoletin()">
+            </div>
+
+            <div id="notas-container">
+                <h3>Ingreso de Notas</h3>
+                <div class="autocompletar-box">
+                    <select id="escala-autocompletar">
+                        <option value="" disabled selected>Escala inteligente...</option>
+                        <option value="basico">Básico (3.0 - 3.9)</option>
+                        <option value="alto">Alto (4.0 - 4.5)</option>
+                        <option value="superior">Superior (4.6 - 5.0)</option>
+                    </select>
+                    <button class="btn btn-success" style="padding: 6px 12px;" onclick="autoCompletarNotas()" title="Llenar notas aleatorias">Rellenar</button>
+                </div>
+                <div id="lista-asignaturas"></div>
+            </div>
+
+            <div class="estudiantes-section">
+                <div class="estudiantes-header">
+                    <h3>MIS ESTUDIANTES (<span id="count-est">0</span>)</h3>
+                    <button class="btn btn-outline btn-icon" style="font-size:0.75rem" onclick="limpiarTodosEstudiantes()" title="Limpiar datos">🗑️ Limpiar Todo</button>
+                </div>
+                <input type="text" id="buscar-estudiante" placeholder="🔍 Buscar estudiante..." onkeyup="filtrarListaEstudiantes()">
+                <div id="lista-estudiantes-ui" class="estudiantes-list-box"></div>
+            </div>
+
+            <div class="actions-group">
+                <button class="btn btn-success" style="width:100%; padding: 12px; font-size: 1rem;" onclick="exportarPDF()">
+                    📄 Imprimir Boletín Individual
+                </button>
+                <button class="btn btn-warning" style="width:100%; padding: 12px; font-size: 1rem;" onclick="imprimirPorLote()">
+                    🖨️ Imprimir Lote (Todos Filtrados)
+                </button>
+            </div>
+        </aside>
+
+        <div class="preview-panel">
+            <div id="boletin-preview">
+                <table class="boletin-table">
+                    <tbody>
+                        <tr>
+                            <td colspan="5" class="logo-cell thick" style="width:50%">
+                                <img src="images.jpeg" alt="Logo Fundación Dunamis" onerror="this.outerHTML='<div class=\'logo-placeholder\'>FUNDACIÓN DUNAMIS</div>'">
+                            </td>
+                            <td colspan="4" class="logo-cell thick" style="width:50%">
+                                <img src="image_fe150b.png" alt="Logo EDUTEC" onerror="this.outerHTML='<div class=\'logo-placeholder\'>EDUTEC</div>'">
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="9" class="titulo-carrera thick">
+                                <span id="prev-carrera">SELECCIONE UNA CARRERA</span>
+                            </td>
+                        </tr>
+                        <tr class="header-row bg-light">
+                            <td colspan="9" style="border-bottom:2px solid #000; text-align: left; padding-left: 14px;">
+                                SEDE: <span id="prev-sede">---</span>
+                            </td>
+                        </tr>
+                        <tr class="header-row">
+                            <td colspan="4" style="text-align:left; padding-left: 14px;">NOMBRE DEL ESTUDIANTE</td>
+                            <td colspan="5" id="prev-estudiante">---</td>
+                        </tr>
+                        <tr class="header-row">
+                            <td colspan="4" style="text-align:left; border-bottom:2px solid #000; padding-left: 14px;">PERIODO</td>
+                            <td colspan="5" id="prev-semestre" style="border-bottom:2px solid #000">---</td>
+                        </tr>
+                        <tr class="col-header">
+                            <td style="width:33%">ASIGNATURAS</td>
+                            <td style="width:7%">N1</td>
+                            <td style="width:7%">N2</td>
+                            <td style="width:7%">N3</td>
+                            <td style="width:7%">N4</td>
+                            <td style="width:9%">PARCIAL</td>
+                            <td style="width:9%">QUIZ</td>
+                            <td style="width:10%">PROMEDIO</td>
+                            <td style="width:11%">ESCALA</td>
+                        </tr>
+                    </tbody>
+                    <tbody id="boletin-body">
+                        <tr><td colspan="9" style="text-align:center; color:#9ca3af; font-style:italic; padding:20px">Seleccione una carrera para comenzar</td></tr>
+                    </tbody>
+                </table>
+
+                <table class="boletin-table escala-table">
+                    <thead>
+                        <tr class="col-header">
+                            <td colspan="3" class="thick" style="font-size: 0.9rem;">ESCALA DE PROMEDIOS</td>
+                        </tr>
+                        <tr class="col-header">
+                            <td style="width: 20%;">ESCALA</td>
+                            <td style="width: 20%;">RANGO</td>
+                            <td style="width: 60%;">DESCRIPCIÓN</td>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="escala-bold">SUPERIOR</td>
+                            <td style="text-align: center;">entre 5,0 y 4,6</td>
+                            <td>Demuestra dominio avanzado de los saberes y habilidades esperadas.</td>
+                        </tr>
+                        <tr>
+                            <td class="escala-bold">ALTO</td>
+                            <td style="text-align: center;">entre 4,5 y 4,0</td>
+                            <td>Cumple adecuadamente con los logros esperados y evidencia comprensión sólida.</td>
+                        </tr>
+                        <tr>
+                            <td class="escala-bold">BÁSICO</td>
+                            <td style="text-align: center;">entre 3,9 y 3,0</td>
+                            <td>Desempeño aceptable. Alcanza parcialmente los logros propuestos y requiere seguimiento.</td>
+                        </tr>
+                        <tr>
+                            <td class="escala-bold">BAJO</td>
+                            <td style="text-align: center;">entre 2,9 y 1,0</td>
+                            <td>No alcanza los logros mínimos y necesita refuerzo académico.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script>
+    const DATOS_DEFAULT = {
+        farmacia: { titulo: 'TÉCNICO LABORAL EN SERVICIOS FARMACÉUTICOS', asignaturas: ['Historia de la Farmacología', 'Ramas de la Farmacología', 'Formas Farmacéuticas', 'Sistemas Enterales y Parenterales', 'Formas o Analgésicos', 'Anatomía', 'Seguridad y Riesgo', 'Legislación y Normatividad'] },
+        auxiliar_administrativo: { titulo: 'TÉCNICO LABORAL EN AUXILIAR ADMINISTRATIVO', asignaturas: ['Fundamentos Administrativos','Fundamentos Contables','Nómina'] }
+    };
+    const SEDES_DEFAULT = ['Cuatro Vientos', 'Olaya Herrera', 'Nazareno'];
+    const RANGOS_NOTAS = { basico: [3.0, 3.9], alto: [4.0, 4.5], superior: [4.6, 5.0] };
+
+    let programas = {}; let listaSedes = []; let listaEstudiantes = [];
+    let asignaturasActuales = []; let keyCarreraEditando = ''; let asignaturasEditando = [];
+
+    function inicializar() {
+        programas = JSON.parse(localStorage.getItem('programas_boletin')) || JSON.parse(JSON.stringify(DATOS_DEFAULT));
+        listaSedes = JSON.parse(localStorage.getItem('sedes_boletin')) || [...SEDES_DEFAULT];
+        listaEstudiantes = JSON.parse(localStorage.getItem('estudiantes_importados')) || [];
+
+        renderizarSelects(); renderSedes(); renderUIEstudiantes();
+        document.getElementById('sede-input').value = listaSedes[0] || '';
+        actualizarBoletin();
+    }
+
+    // ==========================================
+    // GESTIÓN DEL PANEL DE ESTUDIANTES
+    // ==========================================
+    function guardarEstudiantesImportados() {
+        const texto = document.getElementById('texto-importacion').value;
+        if (!texto.trim()) return toast('No hay datos para importar', 'err');
+
+        const lineas = texto.split(/\r?\n/).map(l => l.trim().toUpperCase()).filter(l => l.length > 0);
+        if(lineas[0] === 'NOMBRE' || lineas[0] === 'ESTUDIANTE') lineas.shift();
+
+        lineas.forEach(l => { if(!listaEstudiantes.includes(l)) listaEstudiantes.push(l); });
+        
+        localStorage.setItem('estudiantes_importados', JSON.stringify(listaEstudiantes));
+        renderUIEstudiantes();
+        document.getElementById('texto-importacion').value = ''; 
+        cerrarModal('modal-importar'); toast(`Estudiantes importados`);
+    }
+
+    function renderUIEstudiantes(filtro = '') {
+        const contenedor = document.getElementById('lista-estudiantes-ui');
+        contenedor.innerHTML = '';
+        document.getElementById('count-est').textContent = listaEstudiantes.length;
+        
+        const sedeActual = document.getElementById('sede-input').value || 'Sin Sede';
+        const activo = document.getElementById('estudiante-input').value.toUpperCase();
+
+        listaEstudiantes.forEach((est, index) => {
+            if(filtro && !est.includes(filtro.toUpperCase())) return;
+            
+            const isActivo = (est === activo) ? 'active' : '';
+            const div = document.createElement('div');
+            div.className = `estudiante-card ${isActivo}`;
+            div.innerHTML = `
+                <div class="estudiante-info" onclick="seleccionarEstudiante('${est.replace(/'/g, "\\'")}')">
+                    <strong>${est}</strong>
+                    <span>Sede: ${sedeActual}</span>
+                </div>
+                <button class="btn-delete-est" onclick="eliminarEstudianteIndex(${index})" title="Eliminar de la lista">🗑️</button>
+            `;
+            contenedor.appendChild(div);
+        });
+
+        if(listaEstudiantes.length === 0) {
+            contenedor.innerHTML = '<p style="font-size:0.8rem; color:#9ca3af; text-align:center; padding:10px;">No hay estudiantes. Importa desde Excel.</p>';
+        }
+    }
+
+    function seleccionarEstudiante(nombre) {
+        document.getElementById('estudiante-input').value = nombre;
+        renderUIEstudiantes(document.getElementById('buscar-estudiante').value);
+        actualizarBoletin();
+    }
+
+    function eliminarEstudianteIndex(index) {
+        if(!confirm('¿Quitar a este estudiante de la lista?')) return;
+        listaEstudiantes.splice(index, 1);
+        localStorage.setItem('estudiantes_importados', JSON.stringify(listaEstudiantes));
+        renderUIEstudiantes(document.getElementById('buscar-estudiante').value);
+    }
+
+    function limpiarTodosEstudiantes() {
+        if(!confirm('¿Estás seguro de ELIMINAR TODOS los estudiantes almacenados? Esto no se puede deshacer.')) return;
+        listaEstudiantes = [];
+        localStorage.removeItem('estudiantes_importados');
+        document.getElementById('estudiante-input').value = '';
+        renderUIEstudiantes();
+        actualizarBoletin();
+        toast('Lista de estudiantes limpiada.');
+    }
+
+    function filtrarListaEstudiantes() {
+        const txt = document.getElementById('buscar-estudiante').value;
+        renderUIEstudiantes(txt);
+    }
+
+    // ==========================================
+    // LÓGICA DEL BOLETÍN Y NOTAS
+    // ==========================================
+    function cambiarCarrera() {
+        const id = document.getElementById('carrera-select').value;
+        if (!id) return;
+        const datos = programas[id];
+        asignaturasActuales = datos.asignaturas;
+        document.getElementById('prev-carrera').textContent = datos.titulo;
+        document.getElementById('notas-container').style.display = 'block';
+
+        const lista = document.getElementById('lista-asignaturas');
+        lista.innerHTML = '';
+        asignaturasActuales.forEach((asig, i) => {
+            const div = document.createElement('div'); div.className = 'asig-item';
+            div.innerHTML = `
+                <label>${asig}</label>
+                <div class="notas-labels"><span>N1</span><span>N2</span><span>N3</span><span>N4</span><span>PARC.</span><span>QUIZ</span></div>
+                <div class="notas-grid">
+                    <input type="number" id="n1-${i}" min="0" max="5" step="0.1" oninput="actualizarBoletin()">
+                    <input type="number" id="n2-${i}" min="0" max="5" step="0.1" oninput="actualizarBoletin()">
+                    <input type="number" id="n3-${i}" min="0" max="5" step="0.1" oninput="actualizarBoletin()">
+                    <input type="number" id="n4-${i}" min="0" max="5" step="0.1" oninput="actualizarBoletin()">
+                    <input type="number" id="p-${i}" min="0" max="5" step="0.1" oninput="actualizarBoletin()">
+                    <input type="number" id="q-${i}" min="0" max="5" step="0.1" oninput="actualizarBoletin()">
+                </div>`;
+            lista.appendChild(div);
+        });
+        actualizarBoletin();
+    }
+
+    function actualizarBoletin() {
+        document.getElementById('prev-sede').textContent = document.getElementById('sede-input').value.toUpperCase() || '---';
+        const estInp = document.getElementById('estudiante-input').value.toUpperCase();
+        document.getElementById('prev-estudiante').textContent = estInp || '---';
+        document.getElementById('prev-semestre').textContent = document.getElementById('periodo-input').value || '---';
+
+        const cards = document.querySelectorAll('.estudiante-card');
+        cards.forEach(c => {
+            if(c.querySelector('strong').textContent === estInp) c.classList.add('active');
+            else c.classList.remove('active');
+        });
+
+        const tbody = document.getElementById('boletin-body');
+        if (!asignaturasActuales.length || !document.getElementById('carrera-select').value) {
+            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#9ca3af; padding:16px">Seleccione una carrera</td></tr>'; return;
+        }
+
+        tbody.innerHTML = '';
+        asignaturasActuales.forEach((asig, i) => {
+            const tr = document.createElement('tr');
+            let suma = 0, validas = 0; const campos = ['n1', 'n2', 'n3', 'n4', 'p', 'q']; const valoresStr = [];
+            campos.forEach(c => {
+                const input = document.getElementById(`${c}-${i}`);
+                if (input && input.value !== '') {
+                    const val = parseFloat(input.value); suma += val; validas++; valoresStr.push(val.toFixed(1).replace('.', ','));
+                } else { valoresStr.push(''); }
+            });
+
+            let promTxt = '', escalaTxt = '';
+            if (validas > 0) {
+                const prom = suma / validas; promTxt = prom.toFixed(1).replace('.', ',');
+                escalaTxt = prom >= 4.6 ? 'SUPERIOR' : prom >= 4.0 ? 'ALTO' : prom >= 3.0 ? 'BÁSICO' : 'BAJO';
+            }
+            tr.innerHTML = `<td class="asig-td">${asig}</td><td class="nota-td">${valoresStr[0]}</td><td class="nota-td">${valoresStr[1]}</td><td class="nota-td">${valoresStr[2]}</td><td class="nota-td">${valoresStr[3]}</td><td class="nota-td">${valoresStr[4]}</td><td class="nota-td">${valoresStr[5]}</td><td class="nota-td bg-light">${promTxt}</td><td class="nota-td bg-light">${escalaTxt}</td>`;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function autoCompletarNotas() {
+        const escala = document.getElementById('escala-autocompletar').value;
+        if (!escala) return toast('Seleccione una escala arriba primero', 'err');
+        const [min, max] = RANGOS_NOTAS[escala];
+        asignaturasActuales.forEach((_, i) => {
+            ['n1', 'n2', 'n3', 'n4', 'p', 'q'].forEach(c => {
+                const input = document.getElementById(`${c}-${i}`);
+                if (input) input.value = (Math.random() * (max - min) + min).toFixed(1);
+            });
+        });
+        actualizarBoletin();
+    }
+
+    // ==========================================
+    // IMPRESIÓN (INDIVIDUAL Y LOTE)
+    // ==========================================
+    function exportarPDF() {
+        if (!document.getElementById('carrera-select').value) return toast('Seleccione carrera', 'err');
+        const destino = document.getElementById('boletin-print');
+        destino.innerHTML = document.getElementById('boletin-preview').innerHTML;
+        const nombre = document.getElementById('estudiante-input').value.trim() || 'Estudiante';
+        const titleOriginal = document.title; document.title = 'Boletin_' + nombre.replace(/\s+/g, '_');
+        setTimeout(() => { window.print(); setTimeout(() => { document.title = titleOriginal; destino.innerHTML = ''; }, 1500); }, 150);
+    }
+
+    function imprimirPorLote() {
+        if (!document.getElementById('carrera-select').value) return toast('Seleccione carrera', 'err');
+        if (listaEstudiantes.length === 0) return toast('No hay estudiantes importados', 'err');
+        const escala = document.getElementById('escala-autocompletar').value;
+        if (!escala) return toast('Seleccione una Escala Inteligente para rellenar las notas', 'err');
+
+        const txtFiltro = document.getElementById('buscar-estudiante').value.toUpperCase();
+        const estudiantesAImprimir = txtFiltro ? listaEstudiantes.filter(e => e.includes(txtFiltro)) : listaEstudiantes;
+
+        if(estudiantesAImprimir.length === 0) return toast('Ningún estudiante coincide con la búsqueda', 'err');
+        if (!confirm(`¿Generar e imprimir boletines para ${estudiantesAImprimir.length} estudiantes?`)) return;
+
+        const wrapper = document.getElementById('print-wrapper'); wrapper.innerHTML = '';
+        const estudianteOriginal = document.getElementById('estudiante-input').value;
+
+        estudiantesAImprimir.forEach((nombre, index) => {
+            document.getElementById('estudiante-input').value = nombre;
+            autoCompletarNotas();
+            const paginaDiv = document.createElement('div');
+            paginaDiv.className = 'boletin-print-page';
+            paginaDiv.innerHTML = document.getElementById('boletin-preview').innerHTML;
+            if (index < estudiantesAImprimir.length - 1) paginaDiv.style.pageBreakAfter = 'always';
+            wrapper.appendChild(paginaDiv);
+        });
+
+        document.getElementById('estudiante-input').value = estudianteOriginal; actualizarBoletin();
+        const titleOriginal = document.title; document.title = 'Boletines_Lote';
+        toast('Preparando documento de impresión...');
+        setTimeout(() => { window.print(); setTimeout(() => { document.title = titleOriginal; wrapper.innerHTML = '<div id="boletin-print"></div>'; }, 1500); }, 500);
+    }
+
+    // ==========================================
+    // UTILERÍAS MODALES Y CRUD
+    // ==========================================
+    function abrirModal(id) { document.getElementById(id).style.display = 'flex'; if(id==='modal-sedes') renderizarListaEditSedes(); }
+    function cerrarModal(id) { document.getElementById(id).style.display = 'none'; }
+    function renderSedes() { document.getElementById('sedes-lista').innerHTML = listaSedes.map(s => `<option value="${s}">`).join(''); }
+    function renderizarListaEditSedes() { document.getElementById('lista-edit-sedes').innerHTML = listaSedes.map((s, i) => `<li><span>${s}</span> <button class="btn-close" style="color:red" onclick="eliminarSede(${i})">&times;</button></li>`).join(''); }
+    function agregarSede() { const v = document.getElementById('input-nueva-sede').value.trim(); if(v){ listaSedes.push(v); localStorage.setItem('sedes_boletin', JSON.stringify(listaSedes)); document.getElementById('input-nueva-sede').value=''; renderizarListaEditSedes(); renderSedes(); } }
+    function eliminarSede(i) { listaSedes.splice(i, 1); localStorage.setItem('sedes_boletin', JSON.stringify(listaSedes)); renderizarListaEditSedes(); renderSedes(); }
+    
+    function renderizarSelects() {
+        const sP = document.getElementById('carrera-select'); const sG = document.getElementById('sel-gestion-carrera');
+        let hP = '<option value="" disabled selected>Seleccione...</option>'; let hG = '<option value="">-- Seleccionar o crear nueva --</option>';
+        for (const k in programas) { hP += `<option value="${k}">${programas[k].titulo}</option>`; hG += `<option value="${k}">${programas[k].titulo}</option>`; }
+        const v = sP.value; sP.innerHTML = hP; sG.innerHTML = hG; if(v && programas[v]) sP.value = v;
+    }
+    function cargarEditorCarrera() {
+        keyCarreraEditando = document.getElementById('sel-gestion-carrera').value; const ed = document.getElementById('editor-carrera');
+        if (!keyCarreraEditando) return ed.style.display = 'none';
+        ed.style.display = 'block'; document.getElementById('edit-titulo-carrera').value = programas[keyCarreraEditando].titulo;
+        asignaturasEditando = [...programas[keyCarreraEditando].asignaturas]; renderizarListaEditAsignaturas();
+    }
+    function crearNuevaCarrera() { const n = prompt('Título de nueva carrera:'); if (!n) return; const k = 'carrera_' + Date.now(); programas[k] = { titulo: n.toUpperCase(), asignaturas: [] }; localStorage.setItem('programas_boletin', JSON.stringify(programas)); renderizarSelects(); document.getElementById('sel-gestion-carrera').value = k; cargarEditorCarrera(); }
+    function eliminarCarreraActual() {
+        const k = document.getElementById('sel-gestion-carrera').value; if (!k) return;
+        if(confirm('¿Eliminar carrera?')) { delete programas[k]; localStorage.setItem('programas_boletin', JSON.stringify(programas)); renderizarSelects(); document.getElementById('editor-carrera').style.display = 'none'; if(document.getElementById('carrera-select').value === k) { document.getElementById('carrera-select').value = ''; asignaturasActuales = []; actualizarBoletin(); } }
+    }
+    function renderizarListaEditAsignaturas() { document.getElementById('lista-edit-asignaturas').innerHTML = asignaturasEditando.map((a, i) => `<li><span>${a}</span><button class="btn-close" style="color:red" onclick="quitarAsignaturaLista(${i})">&times;</button></li>`).join(''); }
+    function agregarAsignaturaLista() { const v = document.getElementById('input-nueva-asig').value.trim(); if (v) { asignaturasEditando.push(v); document.getElementById('input-nueva-asig').value = ''; renderizarListaEditAsignaturas(); } }
+    function quitarAsignaturaLista(i) { asignaturasEditando.splice(i, 1); renderizarListaEditAsignaturas(); }
+    function guardarCarrera() {
+        const t = document.getElementById('edit-titulo-carrera').value.trim(); if(!t) return toast('Título requerido', 'err');
+        programas[keyCarreraEditando].titulo = t.toUpperCase(); programas[keyCarreraEditando].asignaturas = [...asignaturasEditando];
+        localStorage.setItem('programas_boletin', JSON.stringify(programas)); renderizarSelects();
+        if (document.getElementById('carrera-select').value === keyCarreraEditando) cambiarCarrera(); 
+        toast('Guardado'); cerrarModal('modal-gestion');
+    }
+    function toast(m, t) { const e = document.getElementById('toast'); e.textContent = m; e.className = 'show ' + (t || 'ok'); setTimeout(() => { e.className = ''; }, 3000); }
+
+    window.onload = inicializar;
+    </script>
+</body>
+</html>
