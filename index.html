@@ -104,12 +104,10 @@
         }
 
         /* =====================================================
-           BOLETÍN PREVIEW (MÁS GRANDE Y ESTÉTICO)
+           BOLETÍN PREVIEW
         ====================================================== */
         #boletin-preview {
-            background: white; 
-            width: 794px; /* Ancho estricto A4 Vertical */
-            min-width: 794px; padding: 40px 50px;
+            background: white; width: 794px; min-width: 794px; padding: 40px 50px;
             box-shadow: 0 8px 32px rgba(0,0,0,0.2); color: #000; font-family: Arial, Helvetica, sans-serif;
             display: flex; flex-direction: column; gap: 30px;
         }
@@ -127,7 +125,6 @@
         .nota-td  { text-align: center; font-weight: normal; }
         .bg-light { background: #f9fafb; font-weight: bold; }
 
-        /* Estilos Escala Promedios */
         .escala-table td { padding: 10px; font-size: 0.85rem; }
         .escala-bold { font-weight: bold; text-align: center; }
 
@@ -153,7 +150,7 @@
         #toast.err { background: #dc2626; }
 
         /* =====================================================
-           ESTILOS DE IMPRESIÓN (VERTICAL / MÁS GRANDE)
+           ESTILOS DE IMPRESIÓN
         ====================================================== */
         @media print {
             @page { size: A4 portrait; margin: 12mm 15mm; }
@@ -162,20 +159,17 @@
             
             #boletin-preview, .boletin-print-page { 
                 width: 100% !important; min-width: auto !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; 
-                display: flex; flex-direction: column; gap: 35px; /* Separación amplia para cubrir la hoja */
+                display: flex; flex-direction: column; gap: 35px;
             }
             .boletin-table { width: 100% !important; border-collapse: collapse !important; border: 2pt solid #000 !important; }
             .boletin-table td, .boletin-table th { border: 1pt solid #000 !important; padding: 8pt 6pt !important; font-size: 11pt !important; }
-            
             .titulo-carrera { font-size: 14pt !important; padding: 14pt !important; }
             .header-row td { font-size: 11pt !important; padding-top: 8pt !important; padding-bottom: 8pt !important; }
             .col-header td { font-size: 10pt !important; padding: 8pt 4pt !important; }
             .asig-td { font-size: 11pt !important; padding-left: 10pt !important; }
-            
             .escala-table td { font-size: 10.5pt !important; padding: 10pt !important; }
             .thick { border-width: 2pt !important; }
             .logo-cell img { height: 85pt !important; }
-            
             .bg-light, .col-header td { background: #f3f4f6 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         }
         #print-wrapper { display: none; }
@@ -267,7 +261,7 @@
 
             <div class="field-group">
                 <label>Nombre del Estudiante Activo</label>
-                <input type="text" id="estudiante-input" placeholder="Ej. ALINA MILANES SOTO" style="text-transform:uppercase; font-weight: bold; color: #1e40af;" oninput="actualizarBoletin()">
+                <input type="text" id="estudiante-input" placeholder="Ej. ALINA MILANES SOTO" style="text-transform:uppercase; font-weight: bold; color: #1e40af;" oninput="alCambiarEstudianteInput()">
             </div>
 
             <div id="notas-container">
@@ -397,12 +391,14 @@
     const RANGOS_NOTAS = { basico: [3.0, 3.9], alto: [4.0, 4.5], superior: [4.6, 5.0] };
 
     let programas = {}; let listaSedes = []; let listaEstudiantes = [];
+    let notasEstudiantes = {}; /* NUEVO: Almacenamiento de notas por estudiante */
     let asignaturasActuales = []; let keyCarreraEditando = ''; let asignaturasEditando = [];
 
     function inicializar() {
         programas = JSON.parse(localStorage.getItem('programas_boletin')) || JSON.parse(JSON.stringify(DATOS_DEFAULT));
         listaSedes = JSON.parse(localStorage.getItem('sedes_boletin')) || [...SEDES_DEFAULT];
         listaEstudiantes = JSON.parse(localStorage.getItem('estudiantes_importados')) || [];
+        notasEstudiantes = JSON.parse(localStorage.getItem('notas_estudiantes')) || {};
 
         renderizarSelects(); renderSedes(); renderUIEstudiantes();
         document.getElementById('sede-input').value = listaSedes[0] || '';
@@ -456,27 +452,46 @@
         }
     }
 
+    // AL HACER CLIC EN UN ESTUDIANTE DE LA LISTA
     function seleccionarEstudiante(nombre) {
         document.getElementById('estudiante-input').value = nombre;
         renderUIEstudiantes(document.getElementById('buscar-estudiante').value);
+        cargarNotasEstudiante(nombre); // Cargar sus notas específicas
+        actualizarBoletin();
+    }
+
+    // AL ESCRIBIR MANUALMENTE EL NOMBRE
+    function alCambiarEstudianteInput() {
+        const nombre = document.getElementById('estudiante-input').value.toUpperCase();
+        renderUIEstudiantes(document.getElementById('buscar-estudiante').value);
+        cargarNotasEstudiante(nombre); // Cargar notas del estudiante si existen
         actualizarBoletin();
     }
 
     function eliminarEstudianteIndex(index) {
         if(!confirm('¿Quitar a este estudiante de la lista?')) return;
+        const estEliminado = listaEstudiantes[index];
         listaEstudiantes.splice(index, 1);
         localStorage.setItem('estudiantes_importados', JSON.stringify(listaEstudiantes));
+        
+        // Limpiar también sus notas de la memoria
+        delete notasEstudiantes[estEliminado];
+        localStorage.setItem('notas_estudiantes', JSON.stringify(notasEstudiantes));
+
         renderUIEstudiantes(document.getElementById('buscar-estudiante').value);
     }
 
     function limpiarTodosEstudiantes() {
-        if(!confirm('¿Estás seguro de ELIMINAR TODOS los estudiantes almacenados? Esto no se puede deshacer.')) return;
+        if(!confirm('¿Estás seguro de ELIMINAR TODOS los estudiantes y sus notas? Esto no se puede deshacer.')) return;
         listaEstudiantes = [];
+        notasEstudiantes = {};
         localStorage.removeItem('estudiantes_importados');
+        localStorage.removeItem('notas_estudiantes');
         document.getElementById('estudiante-input').value = '';
+        cargarNotasEstudiante(''); // Limpiar casillas visuales
         renderUIEstudiantes();
         actualizarBoletin();
-        toast('Lista de estudiantes limpiada.');
+        toast('Datos limpiados completamente.');
     }
 
     function filtrarListaEstudiantes() {
@@ -485,8 +500,41 @@
     }
 
     // ==========================================
-    // LÓGICA DEL BOLETÍN Y NOTAS
+    // LÓGICA DE MEMORIA DE NOTAS
     // ==========================================
+    
+    // Carga las notas del estudiante a las casillas visuales
+    function cargarNotasEstudiante(nombre) {
+        if (!asignaturasActuales.length) return;
+        const notas = notasEstudiantes[nombre] || {};
+        
+        asignaturasActuales.forEach((_, i) => {
+            ['n1', 'n2', 'n3', 'n4', 'p', 'q'].forEach(c => {
+                const input = document.getElementById(`${c}-${i}`);
+                if (input) {
+                    input.value = notas[`${c}-${i}`] !== undefined ? notas[`${c}-${i}`] : '';
+                }
+            });
+        });
+    }
+
+    // Guarda las casillas actuales en la memoria del estudiante
+    function guardarYActualizar() {
+        const estInp = document.getElementById('estudiante-input').value.toUpperCase();
+        if (estInp && asignaturasActuales.length > 0) {
+            const notasObj = {};
+            asignaturasActuales.forEach((_, i) => {
+                ['n1', 'n2', 'n3', 'n4', 'p', 'q'].forEach(c => {
+                    const input = document.getElementById(`${c}-${i}`);
+                    if (input) notasObj[`${c}-${i}`] = input.value;
+                });
+            });
+            notasEstudiantes[estInp] = notasObj;
+            localStorage.setItem('notas_estudiantes', JSON.stringify(notasEstudiantes));
+        }
+        actualizarBoletin();
+    }
+
     function cambiarCarrera() {
         const id = document.getElementById('carrera-select').value;
         if (!id) return;
@@ -503,15 +551,18 @@
                 <label>${asig}</label>
                 <div class="notas-labels"><span>N1</span><span>N2</span><span>N3</span><span>N4</span><span>PARC.</span><span>QUIZ</span></div>
                 <div class="notas-grid">
-                    <input type="number" id="n1-${i}" min="0" max="5" step="0.1" oninput="actualizarBoletin()">
-                    <input type="number" id="n2-${i}" min="0" max="5" step="0.1" oninput="actualizarBoletin()">
-                    <input type="number" id="n3-${i}" min="0" max="5" step="0.1" oninput="actualizarBoletin()">
-                    <input type="number" id="n4-${i}" min="0" max="5" step="0.1" oninput="actualizarBoletin()">
-                    <input type="number" id="p-${i}" min="0" max="5" step="0.1" oninput="actualizarBoletin()">
-                    <input type="number" id="q-${i}" min="0" max="5" step="0.1" oninput="actualizarBoletin()">
+                    <input type="number" id="n1-${i}" min="0" max="5" step="0.1" oninput="guardarYActualizar()">
+                    <input type="number" id="n2-${i}" min="0" max="5" step="0.1" oninput="guardarYActualizar()">
+                    <input type="number" id="n3-${i}" min="0" max="5" step="0.1" oninput="guardarYActualizar()">
+                    <input type="number" id="n4-${i}" min="0" max="5" step="0.1" oninput="guardarYActualizar()">
+                    <input type="number" id="p-${i}" min="0" max="5" step="0.1" oninput="guardarYActualizar()">
+                    <input type="number" id="q-${i}" min="0" max="5" step="0.1" oninput="guardarYActualizar()">
                 </div>`;
             lista.appendChild(div);
         });
+
+        // Cargar notas del estudiante actual (si tiene) en las nuevas casillas
+        cargarNotasEstudiante(document.getElementById('estudiante-input').value.toUpperCase());
         actualizarBoletin();
     }
 
@@ -553,9 +604,21 @@
         });
     }
 
-    function autoCompletarNotas() {
+    // El rellenado ahora llama a guardarYActualizar() para que queden vinculadas al estudiante
+    function autoCompletarNotas(mostrarMensaje = true) {
         const escala = document.getElementById('escala-autocompletar').value;
-        if (!escala) return toast('Seleccione una escala arriba primero', 'err');
+        if (!escala) {
+            if(mostrarMensaje) toast('Seleccione una Escala Inteligente arriba primero', 'err');
+            return;
+        }
+        
+        // Exigir que haya un estudiante seleccionado para evitar que las notas se guarden al aire
+        const estActual = document.getElementById('estudiante-input').value;
+        if (!estActual && mostrarMensaje) {
+             toast('Selecciona un estudiante primero para generarle notas.', 'err');
+             return;
+        }
+
         const [min, max] = RANGOS_NOTAS[escala];
         asignaturasActuales.forEach((_, i) => {
             ['n1', 'n2', 'n3', 'n4', 'p', 'q'].forEach(c => {
@@ -563,7 +626,9 @@
                 if (input) input.value = (Math.random() * (max - min) + min).toFixed(1);
             });
         });
-        actualizarBoletin();
+        
+        guardarYActualizar();
+        if(mostrarMensaje) toast('Notas generadas para este estudiante');
     }
 
     // ==========================================
@@ -582,20 +647,45 @@
         if (!document.getElementById('carrera-select').value) return toast('Seleccione carrera', 'err');
         if (listaEstudiantes.length === 0) return toast('No hay estudiantes importados', 'err');
         const escala = document.getElementById('escala-autocompletar').value;
-        if (!escala) return toast('Seleccione una Escala Inteligente para rellenar las notas', 'err');
 
         const txtFiltro = document.getElementById('buscar-estudiante').value.toUpperCase();
         const estudiantesAImprimir = txtFiltro ? listaEstudiantes.filter(e => e.includes(txtFiltro)) : listaEstudiantes;
 
         if(estudiantesAImprimir.length === 0) return toast('Ningún estudiante coincide con la búsqueda', 'err');
-        if (!confirm(`¿Generar e imprimir boletines para ${estudiantesAImprimir.length} estudiantes?`)) return;
+        
+        let msjConfirmacion = `¿Imprimir boletines para ${estudiantesAImprimir.length} estudiantes?\n\n`;
+        if (escala) {
+            msjConfirmacion += "Los estudiantes que NO tengan notas guardadas serán rellenados automáticamente.";
+        } else {
+            msjConfirmacion += "Atención: No seleccionaste ninguna Escala Inteligente. Los estudiantes sin notas saldrán en blanco.";
+        }
+
+        if (!confirm(msjConfirmacion)) return;
 
         const wrapper = document.getElementById('print-wrapper'); wrapper.innerHTML = '';
         const estudianteOriginal = document.getElementById('estudiante-input').value;
 
         estudiantesAImprimir.forEach((nombre, index) => {
             document.getElementById('estudiante-input').value = nombre;
-            autoCompletarNotas();
+            
+            // 1. Cargar las notas específicas del estudiante
+            cargarNotasEstudiante(nombre); 
+            
+            // 2. Revisar si sus casillas están vacías
+            let tieneNotas = false;
+            const notasDelEst = notasEstudiantes[nombre];
+            if (notasDelEst) {
+                tieneNotas = Object.values(notasDelEst).some(v => v !== '');
+            }
+
+            // 3. Si no tiene notas, y hay una escala seleccionada, rellenar y guardar
+            if (!tieneNotas && escala) {
+                autoCompletarNotas(false); // falso para no mostrar la notificación visual
+            } else {
+                actualizarBoletin();
+            }
+
+            // 4. Copiar al contenedor de impresión
             const paginaDiv = document.createElement('div');
             paginaDiv.className = 'boletin-print-page';
             paginaDiv.innerHTML = document.getElementById('boletin-preview').innerHTML;
@@ -603,7 +693,11 @@
             wrapper.appendChild(paginaDiv);
         });
 
-        document.getElementById('estudiante-input').value = estudianteOriginal; actualizarBoletin();
+        // Restaurar estado visual original del programa
+        document.getElementById('estudiante-input').value = estudianteOriginal; 
+        cargarNotasEstudiante(estudianteOriginal);
+        actualizarBoletin();
+
         const titleOriginal = document.title; document.title = 'Boletines_Lote';
         toast('Preparando documento de impresión...');
         setTimeout(() => { window.print(); setTimeout(() => { document.title = titleOriginal; wrapper.innerHTML = '<div id="boletin-print"></div>'; }, 1500); }, 500);
